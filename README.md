@@ -1,83 +1,84 @@
-# Basic HR Assistant
+# Microsoft Agent Framework: Basic Agents
 
-A beginner-friendly example built with Microsoft Agent Framework. It sends an HR prompt to an OpenAI chat model and streams the generated response to the terminal.
+This folder contains two beginner-friendly examples using Microsoft Agent Framework and an OpenAI chat model:
 
-## What the program does
-
-1. Loads `OPENAI_API_KEY` from `.env`.
-2. Creates an `Agent` with an HR assistant persona.
-3. Runs an asynchronous prompt with streaming enabled.
-4. Prints each response update as it arrives.
+- `hr_agent.py` generates and streams a short HR response.
+- `weather_news.py` defines a `get_weather` tool and lets the agent use it to answer a weather question.
 
 ## Prerequisites
 
-- Python 3.10 or newer
+- Python installed
 - An OpenAI API key
 
-## Quick start
+## Setup
 
-From the repository root:
+From this folder, create and activate a virtual environment, then install the dependencies:
 
 ```bash
-python -m venv venv
-source venv/bin/activate
-pip install python-dotenv agent-framework-openai
+python -m venv .venv
+source .venv/bin/activate
+pip install agent-framework-openai python-dotenv ddgs
 ```
 
-Create `basic-hr-assitant/.env`:
+On Windows PowerShell, activate the environment with:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Create a `.env` file in this folder:
 
 ```dotenv
 OPENAI_API_KEY=your_api_key_here
 ```
 
-Run the assistant:
+Run either example:
 
 ```bash
-python basic-hr-assitant/hr_agent.py
+python hr_agent.py
+python weather_news.py
 ```
 
-## Try a different prompt
+The HR example streams response updates to the terminal. The weather example asks for a city and gives the agent access to the `get_weather` tool.
 
-Open `hr_agent.py` and change the text passed to `agent.run(...)`:
+## Using `Annotated` for tool parameters
+
+In `weather_news.py`, the `city` parameter is declared like this:
 
 ```python
-stream = await agent.run(
-    "Write a friendly rejection email for a software engineering role.",
-    stream=True,
-)
+from typing import Annotated
+from pydantic import Field
+
+def get_weather(city: Annotated[str, Field(description="City name")]) -> str:
+    ...
 ```
 
-## How async streaming works
+`str` is the actual type. `Field(description="City name")` is metadata that the Agent Framework uses when it builds the tool's parameter schema. This helps the model understand what value to provide.
 
-<details>
-<summary>Why is main async?</summary>
+`Annotated` is useful when a library or framework reads the extra metadata. It is not required for a normal string parameter, and the metadata itself does not validate values or make the parameter optional.
 
-`agent.run(...)` is an asynchronous operation because it communicates with an external API. `await` pauses this coroutine until the operation returns. `asyncio.run(main())` starts the async entry point.
+### Other examples
 
-</details>
-
-<details>
-<summary>What does stream=True do?</summary>
-
-It requests the response incrementally. The `async for` loop receives and prints response chunks as they arrive instead of waiting for the entire response.
-
-</details>
-
-<details>
-<summary>What if I do not want streaming?</summary>
-
-You can set `stream=False`, await the result, and print it normally:
+Add a description or constraints to a Pydantic field:
 
 ```python
-response = await agent.run(
-    "Write a 5-line job description for a Junior Python Developer.",
-    stream=False,
-)
-print(response)
+from typing import Annotated
+from pydantic import Field
+
+Temperature = Annotated[float, Field(ge=-90, le=60, description="Temperature in Celsius")]
 ```
 
-</details>
+Use plain annotations when there is no metadata for a library to consume:
+
+```python
+def get_weather(city: str) -> str:
+    ...
+```
+
+## Async and streaming in `hr_agent.py`
+
+`agent.run(...)` is asynchronous, so the example awaits it inside `async def main()`. `asyncio.run(main())` starts the async entry point. With `stream=True`, `async for` receives response updates as they arrive.
 
 ## Security
 
-Never commit `.env` or place API keys directly in source code. The repository `.gitignore` excludes `.env` files and virtual environments.
+Keep your API key in `.env`; do not hard-code it or commit it. The folder's `.gitignore` excludes `.env` files and local Python artifacts.
